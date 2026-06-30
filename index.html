@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>炸金花</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ==================== 首页 ==================== -->
+    <div id="home-page" class="page active">
+      <div class="home-header">
+        <h1 class="game-title">🃏 炸金花</h1>
+        <p class="game-subtitle">多人联机 · 真人对战</p>
+      </div>
+
+      <div class="home-form">
+        <div class="input-group">
+          <label>你的昵称</label>
+          <input type="text" id="nickname-input" placeholder="输入昵称（最多12字）" maxlength="12" autocomplete="off">
+        </div>
+
+        <div class="home-buttons">
+          <button class="btn btn-primary" id="btn-create-room">创建房间</button>
+          <div class="divider"><span>或</span></div>
+          <div class="join-row">
+            <input type="text" id="room-id-input" placeholder="输入4位房间号" maxlength="4" autocomplete="off" class="join-input">
+            <button class="btn btn-secondary" id="btn-join-room">加入房间</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-list-section">
+        <div class="section-header">
+          <h3>房间列表</h3>
+          <button class="btn-text" id="btn-refresh-rooms">刷新</button>
+        </div>
+        <div id="room-list" class="room-list">
+          <div class="empty-state">暂无房间，快来创建吧</div>
+        </div>
+      </div>
+
+      <div class="home-footer">
+        <p id="connection-status" class="status-disconnected">未连接服务器</p>
+      </div>
+    </div>
+
+    <!-- ==================== 房间大厅 ==================== -->
+    <div id="room-page" class="page">
+      <div class="room-header">
+        <button class="btn-back" id="btn-back-home">← 返回</button>
+        <div class="room-info">
+          <span class="room-id-label">房间号</span>
+          <span class="room-id-value" id="display-room-id">------</span>
+        </div>
+        <button class="btn-text btn-copy" id="btn-copy-room">复制</button>
+      </div>
+
+      <div class="room-players" id="room-players">
+        <!-- 动态生成玩家座位 -->
+      </div>
+
+      <div class="room-settings" id="room-settings" style="display:none;">
+        <div class="room-settings-item">
+          <span class="room-settings-label">底注</span>
+          <span class="room-settings-value" id="room-base-ante">10</span>
+        </div>
+        <div class="room-settings-item">
+          <span class="room-settings-label">最大人数</span>
+          <span class="room-settings-value" id="room-max-players">6</span>
+        </div>
+      </div>
+
+      <div class="room-actions">
+        <button class="btn btn-primary btn-block" id="btn-start-game" disabled>开始游戏（至少2人）</button>
+        <button class="btn btn-secondary btn-block" id="btn-leave-room" style="margin-top:8px;">离开房间</button>
+      </div>
+
+      <div class="chat-section">
+        <div class="chat-messages" id="room-chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="room-chat-input" placeholder="发送消息..." maxlength="200" autocomplete="off">
+          <button class="btn btn-sm" id="btn-room-chat-send">发送</button>
+        </div>
+      </div>
+
+      <!-- 入房审批弹窗（房主可见） -->
+      <div class="modal-overlay" id="approval-modal">
+        <div class="modal-box approval-box">
+          <h3>入房申请</h3>
+          <p class="approval-player"><span id="approval-nickname">--</span> 申请加入房间</p>
+          <p class="approval-queue-count" id="approval-queue-count" style="display:none"></p>
+          <div class="approval-actions">
+            <button class="btn btn-primary" id="btn-approve">同意</button>
+            <button class="btn btn-secondary" id="btn-reject">拒绝</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 游戏界面 ==================== -->
+    <div id="game-page" class="page">
+
+      <!-- 左侧：游戏主体 -->
+      <div class="game-main">
+        <!-- 顶部信息栏 -->
+        <div class="game-top-bar">
+          <span class="game-room-id">房间 <span id="game-room-id">------</span></span>
+          <div class="game-pot">
+            <span class="pot-label">奖池</span>
+            <span class="pot-value" id="game-pot">0</span>
+          </div>
+          <span class="game-round">轮次 <span id="game-round">0</span></span>
+        </div>
+
+        <!-- 对手区域 -->
+        <div class="opponents-area" id="opponents-area">
+          <!-- 动态生成对手 -->
+        </div>
+
+        <!-- 自己手牌区域 -->
+        <div class="my-cards-area">
+          <div class="cards-container" id="my-cards">
+            <div class="card card-back">?</div>
+            <div class="card card-back">?</div>
+            <div class="card card-back">?</div>
+          </div>
+          <div class="my-hand-info" id="my-hand-info"></div>
+        </div>
+
+        <!-- 操作按钮区域 -->
+        <div class="action-area" id="action-area">
+          <div class="action-row">
+            <button class="btn btn-action btn-look" id="btn-look">看牌</button>
+            <button class="btn btn-action btn-call" id="btn-call">跟注</button>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-action btn-raise" id="btn-raise">加注</button>
+            <button class="btn btn-action btn-compare" id="btn-compare">比牌</button>
+            <button class="btn btn-action btn-fold" id="btn-fold">弃牌</button>
+          </div>
+        </div>
+
+        <!-- 旁观操作栏（弃牌后可见） -->
+        <div class="spectator-bar" id="spectator-bar" style="display:none">
+          <div class="spectator-hint" id="spectator-hint">你已弃牌，正在旁观本局</div>
+          <div class="spectator-actions">
+            <button class="btn btn-spectator" id="btn-back-room">返回房间</button>
+            <button class="btn btn-spectator btn-spectator-danger" id="btn-leave-room">退出房间</button>
+          </div>
+        </div>
+
+        <!-- 弹窗（绝对定位覆盖层） -->
+        <div class="modal-overlay" id="raise-modal">
+          <div class="modal-box">
+            <h3>选择加注金额</h3>
+            <div class="raise-options" id="raise-options"></div>
+            <button class="btn btn-text" id="btn-cancel-raise">取消</button>
+          </div>
+        </div>
+        <div class="modal-overlay" id="compare-modal">
+          <div class="modal-box">
+            <h3>选择比牌对手</h3>
+            <div class="compare-options" id="compare-options"></div>
+            <button class="btn btn-text" id="btn-cancel-compare">取消</button>
+          </div>
+        </div>
+        <div class="modal-overlay" id="game-over-modal">
+          <div class="modal-box game-over-box">
+            <h2 class="game-over-title" id="game-over-title"></h2>
+            <div class="game-over-detail" id="game-over-detail"></div>
+            <button class="btn btn-primary" id="btn-game-over-ok">返回房间</button>
+          </div>
+        </div>
+        <div class="modal-overlay" id="look-modal">
+          <div class="modal-box">
+            <h3>你的手牌</h3>
+            <div class="look-cards" id="look-cards"></div>
+            <div class="look-hand-info" id="look-hand-info"></div>
+            <button class="btn btn-primary" id="btn-close-look">知道了</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：常驻聊天栏 -->
+      <div class="game-chat-sidebar" id="game-chat-sidebar">
+        <div class="game-chat-header">
+          <span>房间消息</span>
+        </div>
+        <div class="chat-messages" id="game-chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="game-chat-input" placeholder="发送消息..." maxlength="200" autocomplete="off">
+          <button class="btn btn-sm" id="btn-game-chat-send">发送</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== Toast提示 ==================== -->
+    <div id="toast" class="toast"></div>
+
+  </div>
+
+  <!-- Socket.io 客户端 -->
+  <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+  <!-- 应用逻辑 -->
+  <script src="app.js"></script>
+</body>
+</html>
