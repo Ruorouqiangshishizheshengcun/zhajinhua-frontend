@@ -574,6 +574,7 @@ html, body {
   text-align: center;
   border: 1px solid rgba(168,85,247,0.1);
   transition: all 0.3s;
+  position: relative;
 }
 .opponent-card.current-turn {
   border-color: var(--neon-cyan);
@@ -656,6 +657,47 @@ html, body {
   margin-top: 1px;
   font-weight: 800;
   border: 1px solid rgba(0,229,255,0.25);
+}
+
+/* 庄家标识 */
+.dealer-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(135deg, #ff8c42, #ff3b3b);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px rgba(255,140,66,0.6), 0 0 20px rgba(255,59,59,0.3);
+  z-index: 2;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+.opponent-card.dealer {
+  border-color: rgba(255,140,66,0.6);
+  box-shadow: 0 0 12px rgba(255,140,66,0.2);
+}
+
+.opponent-card.dealer.current-turn {
+  border-color: var(--neon-orange);
+  box-shadow: 0 0 22px rgba(255,140,66,0.4);
+}
+
+/* 庄家座位标识（房间大厅） */
+.player-seat.dealer {
+  border-color: var(--neon-orange);
+  box-shadow: 0 0 18px rgba(255,140,66,0.2);
+}
+
+.dealer-seat-badge {
+  color: var(--neon-orange) !important;
+  text-shadow: 0 0 8px rgba(255,140,66,0.5);
 }
 
 @keyframes neon-pulse {
@@ -839,6 +881,17 @@ html, body {
   min-height: 20px;
   font-weight: 600;
   text-shadow: 0 0 8px rgba(0,229,255,0.3);
+}
+
+/* 庄家指示器（自己手牌上方） */
+.dealer-indicator {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--neon-orange);
+  text-shadow: 0 0 10px rgba(255,140,66,0.6);
+  margin-bottom: 6px;
+  letter-spacing: 1px;
 }
 
 /* 操作按钮 */

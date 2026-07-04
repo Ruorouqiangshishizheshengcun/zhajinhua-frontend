@@ -4,9 +4,10 @@
  */
 
 // ==================== 配置 ====================
-// 本地测试：前端与后端同源，自动连接
-// 手机局域网访问：用手机浏览器打开 http://电脑IP:3000 即可
-const SERVER_URL = '';
+// 自动检测环境：本地开发同源连接，线上部署连接 Railway 后端
+const SERVER_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? ''
+  : 'https://striking-nature-production-a84e.up.railway.app';
 
 // ==================== 全局状态 ====================
 
@@ -23,6 +24,7 @@ const state = {
   hasLooked: false,
   isMyTurn: false,
   currentTurnSocketId: '',
+  dealerSocketId: '',
   gameOver: false,
   cardsDealt: false,
   reconnectInfo: null
@@ -65,6 +67,7 @@ const dom = {
   opponentsArea: $('#opponents-area'),
   myCards: $('#my-cards'),
   myHandInfo: $('#my-hand-info'),
+  dealerIndicator: $('#dealer-indicator'),
   // 游戏操作
   actionArea: $('#action-area'),
   btnLook: $('#btn-look'),
@@ -215,6 +218,7 @@ function registerSocketEvents() {
 
   s.on('room-update', (data) => {
     state.room = data.room;
+    state.dealerSocketId = data.room.dealerSocketId || '';
     if (state.currentPage === 'room') {
       renderRoomPlayers(data.room);
       renderRoomSettings(data.room);
@@ -277,6 +281,7 @@ function registerSocketEvents() {
   s.on('game-start', (data) => {
     state.isMyTurn = (data.currentSocketId === state.socketId);
     state.currentTurnSocketId = data.currentSocketId;
+    state.dealerSocketId = data.dealerSocketId || '';
     state.gameOver = false;
     state.cardsDealt = false;
     state.room = data.room;
@@ -287,6 +292,7 @@ function registerSocketEvents() {
     renderOpponentsFromState(data.room);
     updateActionButtons();
     dom.myHandInfo.textContent = '';
+    dom.dealerIndicator.style.display = (data.dealerSocketId === state.socketId) ? 'block' : 'none';
   });
 
   // 游戏状态更新
@@ -323,6 +329,7 @@ function registerSocketEvents() {
   s.on('game-over', (data) => {
     state.gameOver = true;
     state.isMyTurn = false;
+    state.dealerSocketId = data.nextDealerSocketId || data.currentDealerSocketId || '';
     updateActionButtons();
     showGameOverModal(data);
   });
@@ -416,10 +423,12 @@ function bindEvents() {
     state.isMyTurn = false;
     state.gameOver = false;
     state.room = null;
+    dom.dealerIndicator.style.display = 'none';
     showPage('room');
     state.socket.emit('get-room-state', { roomId: state.currentRoomId }, (res) => {
       if (res.success) {
         state.room = res.room;
+        state.dealerSocketId = res.room.dealerSocketId || '';
         renderRoomPlayers(res.room);
         renderRoomSettings(res.room);
         updateStartButton(res.room);
@@ -457,6 +466,7 @@ function onEnterRoom(res) {
   state.socketId = res.socketId;
   state.currentRoomId = res.room.id;
   state.room = res.room;
+  state.dealerSocketId = res.room.dealerSocketId || '';
   saveReconnectInfo();
   showPage('room');
   dom.displayRoomId.textContent = res.room.id;
@@ -533,12 +543,14 @@ function renderRoomList(rooms) {
 
 function renderRoomPlayers(room) {
   const players = Object.values(room.players);
+  const dealerId = room.dealerSocketId || '';
   dom.roomPlayers.innerHTML = players.map(p => `
-    <div class="player-seat ${p.socketId === room.hostSocketId ? 'host' : ''} ${!p.isOnline ? 'disconnected' : ''}">
+    <div class="player-seat ${p.socketId === room.hostSocketId ? 'host' : ''} ${p.socketId === dealerId ? 'dealer' : ''} ${!p.isOnline ? 'disconnected' : ''}">
       <div class="player-seat-avatar">${p.nickname.charAt(0).toUpperCase()}</div>
       <div class="player-seat-name">${escapeHtml(p.nickname)}</div>
       <div style="font-size:11px;color:var(--neon-yellow);">${p.chips} 筹码</div>
       ${p.socketId === room.hostSocketId ? '<div class="player-seat-badge">房主</div>' : ''}
+      ${p.socketId === dealerId ? '<div class="player-seat-badge dealer-seat-badge">庄家</div>' : ''}
       ${!p.isOnline ? '<div class="player-seat-badge" style="color:#e74c3c">已掉线</div>' : ''}
     </div>
   `).join('');
@@ -702,9 +714,11 @@ function renderOpponentsFromState(room) {
     const isCurrentTurn = state.currentTurnSocketId === oid;
     const isFolded = ps.isFolded;
     const isLooked = ps.isLooked;
+    const isDealer = state.dealerSocketId === oid;
 
     return `
-      <div class="opponent-card ${isCurrentTurn ? 'current-turn' : ''} ${isFolded ? 'folded' : ''}">
+      <div class="opponent-card ${isCurrentTurn ? 'current-turn' : ''} ${isFolded ? 'folded' : ''} ${isDealer ? 'dealer' : ''}">
+        ${isDealer ? '<div class="dealer-badge">庄</div>' : ''}
         ${isFolded ? `
           <div class="opp-card-mini" style="opacity:0.3">
             <div class="mini-card back"></div><div class="mini-card back"></div><div class="mini-card back"></div>
@@ -723,7 +737,9 @@ function renderOpponentsFromState(room) {
         <div class="opponent-name">
           <span class="status-dot ${isFolded ? 'dot-folded' : (ps.isDisconnected ? 'dot-disconnected' : 'dot-alive')}"></span>
           ${escapeHtml(player.nickname)}
+          ${isDealer ? ' <span style="color:var(--neon-orange);font-size:10px;">庄</span>' : ''}
         </div>
+        ${isCurrentTurn && isDealer ? '<div class="opponent-status" style="color:var(--neon-orange);">庄家回合</div>' : ''}
         <div class="opponent-bet">投注: ${ps.totalBet}</div>
         ${ps.isDisconnected && !isFolded ? '<div class="opponent-status">已掉线</div>' : ''}
         ${isFolded && ps.isDisconnected ? '<div class="opponent-status" style="color:var(--neon-red);">已离线弃牌</div>' : ''}
@@ -790,6 +806,18 @@ function updateActionButtons() {
 
   dom.actionArea.style.opacity = canAct ? '1' : '0.6';
   dom.actionArea.style.pointerEvents = canAct ? 'auto' : 'none';
+
+  // 庄家回合提示
+  if (canAct && state.dealerSocketId === state.socketId) {
+    dom.myHandInfo.textContent = '庄家回合 · 请操作';
+    dom.myHandInfo.style.color = 'var(--neon-orange)';
+  } else if (canAct) {
+    dom.myHandInfo.textContent = '轮到你了 · 请操作';
+    dom.myHandInfo.style.color = 'var(--neon-cyan)';
+  } else if (!canAct && !state.gameOver) {
+    dom.myHandInfo.textContent = '等待其他玩家操作...';
+    dom.myHandInfo.style.color = 'var(--neon-cyan)';
+  }
 }
 
 function updateGameFromRoomState(room) {
@@ -799,11 +827,13 @@ function updateGameFromRoomState(room) {
   state.currentTurnSocketId = gs.playerOrder[gs.currentPlayerIndex];
   state.isMyTurn = (state.currentTurnSocketId === state.socketId);
   state.gameOver = (room.status === 'waiting' || room.status === 'settlement');
+  state.dealerSocketId = gs.dealerSocketId || room.dealerSocketId || '';
 
   dom.gamePot.textContent = calcPot(room);
   if (gs.roundNumber) dom.gameRound.textContent = gs.roundNumber;
   renderOpponentsFromState(room);
   updateActionButtons();
+  dom.dealerIndicator.style.display = (state.dealerSocketId === state.socketId) ? 'block' : 'none';
 
   if (state.hasLooked && state.myCards) {
     renderMyCards(true);
@@ -901,6 +931,7 @@ function showGameOverModal(data) {
   state.myCards = null;
   state.hasLooked = false;
   state.isMyTurn = false;
+  dom.dealerIndicator.style.display = 'none';
   renderMyCards(false);
 }
 
@@ -939,9 +970,11 @@ function leaveAndGoHome() {
   state.hasLooked = false;
   state.isMyTurn = false;
   state.gameOver = false;
+  state.dealerSocketId = '';
   approvalQueue = [];
   currentApproval = null;
   dom.approvalModal.classList.remove('show');
+  dom.dealerIndicator.style.display = 'none';
   localStorage.removeItem('zjh_reconnect');
   showPage('home');
   refreshRoomList();
@@ -956,10 +989,12 @@ function goBackToRoom() {
   state.gameOver = false;
   state.room = null;
   dom.spectatorBar.style.display = 'none';
+  dom.dealerIndicator.style.display = 'none';
   showPage('room');
   state.socket.emit('get-room-state', { roomId: state.currentRoomId }, (res) => {
     if (res.success) {
       state.room = res.room;
+      state.dealerSocketId = res.room.dealerSocketId || '';
       renderRoomPlayers(res.room);
       renderRoomSettings(res.room);
       updateStartButton(res.room);
@@ -977,7 +1012,9 @@ function leaveRoomFromSpectator() {
   state.hasLooked = false;
   state.isMyTurn = false;
   state.gameOver = false;
+  state.dealerSocketId = '';
   dom.spectatorBar.style.display = 'none';
+  dom.dealerIndicator.style.display = 'none';
   localStorage.removeItem('zjh_reconnect');
   showPage('home');
   refreshRoomList();
